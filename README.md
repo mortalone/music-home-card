@@ -1,3 +1,9 @@
+## 0.2.23 — Manuel søgning uden Spotify rate-limit og genforsøg ved tomme svar
+
+- **Tydelig `Søg`-knap og ingen auto-søgning under indtastning**: Kortet sender ikke længere `music_assistant.search` hvert 500 ms mens man taster. På touchskærme udløste det mange del-søgninger (fx `"Ju"` → `"Jul"` → `"Jul 2026"`), som ramte Spotify's rate limit og gav timeouts. Søgning starter nu kun ved tryk på **Søg**-knappen eller **Enter** (og rydning af feltet nulstiller visningen).
+- **Tomme resultater caches ikke længere**: Hvis en søgning returnerer 0 resultater (fx fordi Spotify timede ud i baggrunden uden fejl), blokeres et nyt forsøg på samme søgeord ikke længere.
+- **`Prøv igen`-knap ved 0 resultater**: Både samlet visning og kategorifiltre viser nu en **Prøv igen**-knap ved tomme søgesvar.
+
 ## 0.2.22 — Intelligent playliste-afspilning og flydende overgang til Smart Uendelig
 
 - **Playliste-kontinuitet fra valgt nummer**: Ved tryk på et nummer i en åbnet playliste (eller album) afspilles ikke længere kun dét enkelte nummer isoleret. Kortet lægger automatisk resten af listen i køen fra det valgte nummer ned til bunden, så playlisten afspilles færdig, før Music Assistants automatiske fortsættelse (Smart Uendelig / Autoplay) tager over.

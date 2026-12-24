@@ -82,10 +82,18 @@ const Card = vm.runInNewContext(`(class {
   assert(dest.innerHTML.includes('Søger efter &ldquo;Melodi gardot&rdquo; i spotify…'), 'Must show loading indicator while searching');
   assert(!dest.innerHTML.includes('Ingen resultater for spotify'), 'Must NOT say no results while still loading');
 
-  // Test: completed search with 0 results shows clean empty state
+  // Test: completed search with 0 results shows clean empty state with retry button
   card._searchLoadingOnline = false;
   card._renderSearchResults();
   assert(dest.innerHTML.includes('Ingen resultater for spotify'), 'Shows empty message when loading is complete and 0 results');
+  assert(dest.innerHTML.includes('data-action="search-retry"'), 'Empty all-results state must include retry button');
+
+  // Test: completed category search with 0 results also shows retry button
+  card._searchCategory = 'tracks';
+  card._renderSearchResults();
+  assert(dest.innerHTML.includes('Ingen sange fundet for spotify'), 'Shows empty category message');
+  assert(dest.innerHTML.includes('data-action="search-retry"'), 'Empty category state must include retry button');
+  card._searchCategory = 'all';
 
   // Test: search error with 0 results displays error message and retry button, NOT empty message
   card._searchError = 'Music Assistant søgning timed out';
@@ -145,7 +153,39 @@ const Card = vm.runInNewContext(`(class {
   assert.equal(aiSearchCalls, 2, 'Second AI search with same query must re-execute');
   assert(dest.innerHTML.includes('AI DJ-forbindelsen mangler'), 'Second error rendered instead of stale cache');
 
-  console.log('Search deduplication, error preservation, provider detection, and loading tests passed.');
+  // Test: empty completed search (no error) must NOT be cached and must re-execute on retry
+  let emptySearchCalls = 0;
+  card._searchMode = 'library';
+  card._searchError = null;
+  card._activeSearchQuery = '';
+  card._searchResults = null;
+  card._searchLoadingOnline = false;
+  card._service = async (service) => {
+    if (service === 'search') {
+      emptySearchCalls++;
+      return { response: { tracks: [], albums: [], artists: [], playlists: [] } };
+    }
+    return { response: { items: [] } };
+  };
+  await card._search('Christmas');
+  assert.equal(emptySearchCalls, 1, 'First empty search executed');
+  await card._search('Christmas');
+  assert.equal(emptySearchCalls, 2, 'Second search with same query after empty result must re-execute');
+
+  // Test: _input does NOT trigger search while typing, only resets when cleared to empty
+  const inputMethodCode = source.slice(source.indexOf('    _input(e){'), source.indexOf('    _cancelScreenHold(){'));
+  const InputCard = vm.runInNewContext(`(class {
+    constructor() { this._searchTimer = null; this.searched = []; }
+    _search(q) { this.searched.push(q); }
+    ${inputMethodCode}
+  })`, { clearTimeout, setTimeout });
+  const inputCard = new InputCard();
+  inputCard._input({ target: { value: 'Christmas', matches: sel => sel === '[data-search]' } });
+  assert.equal(inputCard.searched.length, 0, 'Typing non-empty text must NOT auto-trigger search');
+  inputCard._input({ target: { value: '   ', matches: sel => sel === '[data-search]' } });
+  assert.deepEqual(Array.from(inputCard.searched), [''], 'Clearing search input resets to empty');
+
+  console.log('Search deduplication, error preservation, empty retry, explicit submit, provider detection, and loading tests passed.');
 })().catch(e => {
   console.error(e);
   process.exit(1);
